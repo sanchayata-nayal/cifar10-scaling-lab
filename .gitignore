@@ -1,0 +1,35 @@
+# Opt in only to reviewed project files.
+*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/CONTRIBUTING.md
+!/scaling_lab/
+!/scaling_lab/*.py
+!/tests/
+!/tests/test_*.py
+!/examples/
+!/examples/demo.json
+!/docs/
+!/docs/method.md
+!/.github/
+!/.github/pull_request_template.md
+!/.github/ISSUE_TEMPLATE/
+!/.github/ISSUE_TEMPLATE/experiment.md
+
+# Local and generated materials stay untracked.
+**/__pycache__/
+*.pyc
+*.ipynb
+*.pdf
+*.xlsx
+*.csv
+*.zip
+*.log
+*.pt
+*.pth
+.env*
+/build/
+/local/
+/private_runs/
+/data/

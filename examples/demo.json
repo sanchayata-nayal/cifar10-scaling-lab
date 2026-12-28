@@ -1,0 +1,70 @@
+{
+  "origin": "synthetic",
+  "epochs": 8,
+  "updates": 1600,
+  "runs": [
+    {
+      "seed": 11,
+      "workers": 1,
+      "train_s": 320,
+      "sync_s": 0,
+      "accuracy_pct": 68.7
+    },
+    {
+      "seed": 11,
+      "workers": 2,
+      "train_s": 210,
+      "sync_s": 24,
+      "accuracy_pct": 68.4
+    },
+    {
+      "seed": 11,
+      "workers": 4,
+      "train_s": 226,
+      "sync_s": 79,
+      "accuracy_pct": 68.6
+    },
+    {
+      "seed": 23,
+      "workers": 1,
+      "train_s": 310,
+      "sync_s": 0,
+      "accuracy_pct": 68.2
+    },
+    {
+      "seed": 23,
+      "workers": 2,
+      "train_s": 195,
+      "sync_s": 22,
+      "accuracy_pct": 68.4
+    },
+    {
+      "seed": 23,
+      "workers": 4,
+      "train_s": 214,
+      "sync_s": 69,
+      "accuracy_pct": 68.1
+    },
+    {
+      "seed": 37,
+      "workers": 1,
+      "train_s": 330,
+      "sync_s": 0,
+      "accuracy_pct": 69
+    },
+    {
+      "seed": 37,
+      "workers": 2,
+      "train_s": 220,
+      "sync_s": 32,
+      "accuracy_pct": 68.6
+    },
+    {
+      "seed": 37,
+      "workers": 4,
+      "train_s": 235,
+      "sync_s": 85,
+      "accuracy_pct": 68.5
+    }
+  ]
+}
