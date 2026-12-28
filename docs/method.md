@@ -38,6 +38,12 @@ For each epoch, align workers before timing and take the largest elapsed trainin
 
 The baseline is paired before aggregation. A speedup below 1 means the parallel run took longer. Report slow trials as well as fast trials. A negative accuracy gap means the parallel configuration scored higher.
 
+## How consistent is the speedup?
+
+Each parallel configuration gets one comparison per seed. An unrounded speedup above 1 counts as faster, exactly 1 counts as tied and below 1 counts as slower. The reference has no comparisons. A ratio of 0.999 appears as 1.00x in the report and still counts as slower.
+
+For example, speedups of 0.8x, 1.2x and 1.5x have a median of 1.2x. Two trials were faster and one was slower. The counts describe the observed trials and do not establish statistical significance.
+
 ## Limits
 
 This tool processes aggregates. It cannot infer model equivalence, detect data leakage, identify a bottleneck from elapsed time alone or confirm the hardware used. Check those conditions before interpreting a comparison.

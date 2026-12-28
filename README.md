@@ -23,7 +23,8 @@ Across the three invented seed pairs, the median two-worker speedup rounds to 1.
 
 1. Validate each timing, accuracy and worker count. Reject missing or duplicate seed pairs.
 2. Match each configuration to its own single-worker baseline before computing speedup.
-3. Report the median and range of the paired speedups, plus detailed time, efficiency, communication and accuracy numbers for each run.
+3. Show the median and range of the paired speedups. Count how often each configuration was faster, tied or slower than its paired baseline.
+4. Report time, efficiency, communication and accuracy for each run. The terminal and offline report use the same comparisons.
 
 See [the measurement guide](docs/method.md) for the schema, formulas, timing boundaries and interpretation.
 
