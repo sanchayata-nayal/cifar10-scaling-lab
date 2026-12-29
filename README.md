@@ -43,10 +43,23 @@ See [the measurement guide](docs/method.md) for the schema, formulas, timing bou
 
 Create a local file under `local/` using the exact example schema. Use only numbers you are authorized to process. Keep local results and reports out of version control. Use one input per host and training recipe. Set `origin` to `measured` only for observed data. The program cannot verify data provenance.
 
+## When does a model reach a target?
+
+Run the checkpoint comparison separately from the summary report.
+
+```powershell
+python -m scaling_lab.time_to_accuracy examples/checkpoints.json --target 70
+```
+
+The synthetic example illustrates a tradeoff. For seed 11 the two-worker run finishes three epochs in 30 seconds versus 39, yet first records 70% or better at 30 seconds versus 26. Seed 23 reaches the threshold with one worker only. Two of the three pairs are therefore comparable at this target.
+
+Use the shape in [the checkpoint example](examples/checkpoints.json). Supply an `origin` of `synthetic` or `measured`, a fixed `epochs` count and a `runs` list. Each seed needs one complete series per worker count, including a single-worker reference. Each checkpoint gives cumulative training seconds and accuracy in percent, in epoch order. Use the same evaluation split, timing boundaries and checkpoint cadence for all runs in a file.
+
+The first observed value at or above the threshold counts, even if accuracy later drops. The tool divides the baseline time by the comparison time only when both reach the target. It shows missed targets separately and never interpolates between checkpoints. Pick the target before training if it will guide a decision.
+
 ## Next experiments
 
 - Compare resource scaling with a fixed total thread budget.
-- Add a time-to-accuracy view using a separate, validated series of checkpoints.
 - Explore whether synchronization time tracks imbalance across workers.
 
 See [contribution guidelines](CONTRIBUTING.md) before making a pull request.

@@ -1,0 +1,12 @@
+{
+  "origin": "synthetic",
+  "epochs": 3,
+  "runs": [
+    {"seed": 3,  "workers": 1, "checkpoints": [[12, 59], [24, 71], [36, 74]]},
+    {"seed": 3,  "workers": 2, "checkpoints": [[9, 60], [18, 70], [27, 75]]},
+    {"seed": 11, "workers": 1, "checkpoints": [[13, 61], [26, 72], [39, 76]]},
+    {"seed": 11, "workers": 2, "checkpoints": [[10, 60], [20, 69], [30, 74]]},
+    {"seed": 23, "workers": 1, "checkpoints": [[12, 54], [24, 65], [36, 70]]},
+    {"seed": 23, "workers": 2, "checkpoints": [[8, 55], [16, 65], [24, 68]]}
+  ]
+}
