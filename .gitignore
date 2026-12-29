@@ -20,7 +20,7 @@
 # Local and generated materials stay untracked.
 **/__pycache__/
 *.pyc
-*.ipynb
+# *.ipynb
 *.pdf
 *.xlsx
 *.csv
