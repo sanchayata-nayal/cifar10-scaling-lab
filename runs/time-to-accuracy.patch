@@ -1,0 +1,248 @@
+diff --git a/README.md b/README.md
+index ec82d80..54fa655 100644
+--- a/README.md
++++ b/README.md
+@@ -43,10 +43,23 @@ See [the measurement guide](docs/method.md) for the schema, formulas, timing bou
+ 
+ Create a local file under `local/` using the exact example schema. Use only numbers you are authorized to process. Keep local results and reports out of version control. Use one input per host and training recipe. Set `origin` to `measured` only for observed data. The program cannot verify data provenance.
+ 
++## When does a model reach a target?
++
++Run the checkpoint comparison separately from the summary report.
++
++```powershell
++python -m scaling_lab.time_to_accuracy examples/checkpoints.json --target 70
++```
++
++The synthetic example illustrates a tradeoff. For seed 11 the two-worker run finishes three epochs in 30 seconds versus 39, yet first records 70% or better at 30 seconds versus 26. Seed 23 reaches the threshold with one worker only. Two of the three pairs are therefore comparable at this target.
++
++Use the shape in [the checkpoint example](examples/checkpoints.json). Supply an `origin` of `synthetic` or `measured`, a fixed `epochs` count and a `runs` list. Each seed needs one complete series per worker count, including a single-worker reference. Each checkpoint gives cumulative training seconds and accuracy in percent, in epoch order. Use the same evaluation split, timing boundaries and checkpoint cadence for all runs in a file.
++
++The first observed value at or above the threshold counts, even if accuracy later drops. The tool divides the baseline time by the comparison time only when both reach the target. It shows missed targets separately and never interpolates between checkpoints. Pick the target before training if it will guide a decision.
++
+ ## Next experiments
+ 
+ - Compare resource scaling with a fixed total thread budget.
+-- Add a time-to-accuracy view using a separate, validated series of checkpoints.
+ - Explore whether synchronization time tracks imbalance across workers.
+ 
+ See [contribution guidelines](CONTRIBUTING.md) before making a pull request.
+diff --git a/examples/checkpoints.json b/examples/checkpoints.json
+new file mode 100644
+index 0000000..e6dc13a
+--- /dev/null
++++ b/examples/checkpoints.json
+@@ -0,0 +1,12 @@
++{
++  "origin": "synthetic",
++  "epochs": 3,
++  "runs": [
++    {"seed": 3,  "workers": 1, "checkpoints": [[12, 59], [24, 71], [36, 74]]},
++    {"seed": 3,  "workers": 2, "checkpoints": [[9, 60], [18, 70], [27, 75]]},
++    {"seed": 11, "workers": 1, "checkpoints": [[13, 61], [26, 72], [39, 76]]},
++    {"seed": 11, "workers": 2, "checkpoints": [[10, 60], [20, 69], [30, 74]]},
++    {"seed": 23, "workers": 1, "checkpoints": [[12, 54], [24, 65], [36, 70]]},
++    {"seed": 23, "workers": 2, "checkpoints": [[8, 55], [16, 65], [24, 68]]}
++  ]
++}
+diff --git a/scaling_lab/time_to_accuracy.py b/scaling_lab/time_to_accuracy.py
+new file mode 100644
+index 0000000..82893b1
+--- /dev/null
++++ b/scaling_lab/time_to_accuracy.py
+@@ -0,0 +1,117 @@
++"""Compare the first recorded checkpoint that reaches an accuracy target."""
++from __future__ import annotations
++
++import argparse
++import json
++import math
++from pathlib import Path
++from typing import NamedTuple
++
++
++class Hit(NamedTuple):
++    epoch: int
++    seconds: float
++
++
++def number(value: object, label: str) -> float:
++    if type(value) not in (int, float):
++        raise ValueError(f"{label} must be numeric")
++    try:
++        result = float(value)
++    except OverflowError as exc:
++        raise ValueError(f"{label} is too large") from exc
++    if not math.isfinite(result):
++        raise ValueError(f"{label} must be finite")
++    return result
++
++
++def percent(value: object) -> float:
++    value = number(value, "accuracy")
++    if not 0 <= value <= 100:
++        raise ValueError("accuracy must be in [0, 100]")
++    return value
++
++
++def first_hit(points: list, target: float) -> Hit | None:
++    """Each point represents one epoch. Validate the entire trace, even after a hit."""
++    target = percent(target)
++    if not isinstance(points, list) or not points:
++        raise ValueError("expected at least one checkpoint")
++    hit, previous = None, 0.0
++    for epoch, point in enumerate(points, 1):
++        if not isinstance(point, list) or len(point) != 2:
++            raise ValueError("expected [cumulative training seconds, accuracy percent]")
++        elapsed = number(point[0], "time")
++        accuracy = percent(point[1])
++        if elapsed <= previous:
++            raise ValueError("times must be positive and strictly increasing")
++        if hit is None and accuracy >= target:
++            hit = Hit(epoch, elapsed)
++        previous = elapsed
++    return hit
++
++
++def compare(data: dict, target: float) -> str:
++    """Require exactly one complete trace for each seed and worker count."""
++    target = percent(target)
++    if not isinstance(data, dict) or data.get("origin") not in ("synthetic", "measured"):
++        raise ValueError("origin must be synthetic or measured")
++    epochs, runs = data.get("epochs"), data.get("runs")
++    if type(epochs) is not int or epochs <= 0 or not isinstance(runs, list) or not runs:
++        raise ValueError("provide a positive epoch count and a nonempty runs list")
++    hits = {}
++    for row in runs:
++        if not isinstance(row, dict):
++            raise ValueError("expected a run object")
++        seed, workers, trace = row.get("seed"), row.get("workers"), row.get("checkpoints")
++        if type(seed) is not int or type(workers) is not int or workers < 1:
++            raise ValueError("use integer seeds and positive integer worker counts")
++        key = seed, workers
++        if key in hits:
++            raise ValueError(f"duplicate run {key}")
++        if not isinstance(trace, list) or len(trace) != epochs:
++            raise ValueError(f"expected {epochs} checkpoints for {key}")
++        hits[key] = first_hit(trace, target)
++
++    seeds = sorted({s for s, _ in hits})
++    counts = sorted({w for _, w in hits})
++    if counts[0] != 1 or len(counts) < 2:
++        raise ValueError("need one worker and a higher worker count")
++    if len(hits) != len(seeds) * len(counts):
++        raise ValueError("match all seeds across worker counts")
++
++    def label(hit: Hit | None) -> str:
++        return "not reached" if hit is None else f"{hit.seconds:.2f}s (epoch {hit.epoch})"
++
++    lines = [f"{data['origin'].upper()} | first recorded accuracy >= {target:g}%"]
++    for count in counts[1:]:
++        comparable = faster = tied = 0
++        lines.append(f"1 vs {count} workers | {epochs} checkpoints each")
++        for seed in seeds:
++            base, other = hits[seed, 1], hits[seed, count]
++            if base is None or other is None:
++                result = "unpaired at target"
++            else:
++                comparable += 1
++                faster += other.seconds < base.seconds
++                tied += other.seconds == base.seconds
++                result = f"{base.seconds / other.seconds:.3f}x"
++            lines.append(f"seed {seed} | {label(base)} vs {label(other)} | {result}")
++        lines.append(f"{comparable}/{len(seeds)} comparable | {faster} faster | "
++                     f"{tied} tied | {comparable - faster - tied} slower")
++    return "\n".join(lines)
++
++
++def main() -> None:
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("input", type=Path)
++    parser.add_argument("--target", type=float, required=True, help="accuracy in percent")
++    args = parser.parse_args()
++    try:
++        print(compare(json.loads(args.input.read_text(encoding="utf-8-sig")), args.target))
++    except (OSError, ValueError) as exc:
++        parser.error(str(exc))
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tests/test_time_to_accuracy.py b/tests/test_time_to_accuracy.py
+new file mode 100644
+index 0000000..a91d932
+--- /dev/null
++++ b/tests/test_time_to_accuracy.py
+@@ -0,0 +1,72 @@
++import json
++import unittest
++from pathlib import Path
++
++from scaling_lab.time_to_accuracy import Hit, compare, first_hit
++
++
++class CheckpointTests(unittest.TestCase):
++    def setUp(self):
++        demo = Path(__file__).resolve().parents[1] / "examples" / "checkpoints.json"
++        self.data = json.loads(demo.read_text(encoding="utf-8"))
++
++    def test_first_hit_counts_equality_and_survives_a_dip(self):
++        self.assertEqual(first_hit([[1, 65], [3, 70], [4, 69]], 70), Hit(2, 3.0))
++
++    def test_miss_does_not_become_a_final_time(self):
++        self.assertIsNone(first_hit([[2, 67], [5, 68]], 70))
++
++    def test_no_extrapolation_when_nobody_reaches_target(self):
++        report = compare(self.data, 99)
++        self.assertIn("0/3 comparable", report)
++        self.assertNotIn("0.000x", report)
++
++    def test_synthetic_example(self):
++        report = compare(self.data, 70)
++        self.assertIn("SYNTHETIC", report)
++        self.assertIn("1.333x", report)
++        self.assertIn("0.867x", report)
++        self.assertIn("2/3 comparable | 1 faster | 0 tied | 1 slower", report)
++        self.assertIn("not reached", report)
++
++    def test_bad_values_and_thresholds(self):
++        for value in [False, float("inf"), float("nan"), -1, 101, "2", None]:
++            with self.subTest(value=value):
++                with self.assertRaises(ValueError):
++                    first_hit([[1, value]], 70)
++                with self.assertRaises(ValueError):
++                    first_hit([[1, 30]], value)
++
++    def test_validate_times_even_after_first_hit(self):
++        for points in [[], [[0, 71]], [[1, 71], [1, 75]], [[2, 71], [1, 75]],
++                       [[1, 71], [float("nan"), 75]], [[1, 72], [3]]]:
++            with self.subTest(points=points), self.assertRaises(ValueError):
++                first_hit(points, 70)
++
++    def test_missing_and_duplicate_pairs(self):
++        lost = self.data["runs"].pop()
++        with self.assertRaisesRegex(ValueError, "match all seeds"):
++            compare(self.data, 70)
++        self.data["runs"].extend([lost, lost])
++        with self.assertRaisesRegex(ValueError, "duplicate"):
++            compare(self.data, 70)
++
++    def test_incomplete_run(self):
++        self.data["runs"][0]["checkpoints"].pop()
++        with self.assertRaisesRegex(ValueError, "checkpoints"):
++            compare(self.data, 70)
++
++    def test_baseline_required(self):
++        self.data["runs"] = [r for r in self.data["runs"] if r["workers"] > 1]
++        with self.assertRaisesRegex(ValueError, "one worker"):
++            compare(self.data, 70)
++
++    def test_tie_and_reverse_order(self):
++        a, b = self.data["runs"][:2]
++        b["checkpoints"] = a["checkpoints"]
++        self.data["runs"] = [b, a]
++        self.assertIn("1 tied", compare(self.data, 70))
++
++
++if __name__ == "__main__":
++    unittest.main()
