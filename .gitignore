@@ -12,6 +12,10 @@
 !/examples/demo.json
 !/docs/
 !/docs/method.md
+!/runs/
+!/runs/*.ipynb
+!/runs/Group07_*.zip
+!/runs/time-to-accuracy.patch
 !/.github/
 !/.github/pull_request_template.md
 !/.github/ISSUE_TEMPLATE/
