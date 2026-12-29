@@ -72,6 +72,11 @@ def summarize(trials):
         keys = set(group[0]) - {"seed", "workers"}
         stats = {k: median(t[k] for t in group) for k in keys}
         speeds = [t["speedup"] for t in group]
+        # Only parallel configurations count as comparisons. Round at display time.
+        comparisons = speeds if n != 1 else []
         result.append(dict(workers=n, trials=len(group), low=min(speeds),
-                           high=max(speeds), **stats))
+                           high=max(speeds),
+                           faster=sum(x > 1 for x in comparisons),
+                           tied=sum(x == 1 for x in comparisons),
+                           slower=sum(x < 1 for x in comparisons), **stats))
     return result

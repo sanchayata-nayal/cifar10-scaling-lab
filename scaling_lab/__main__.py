@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from .metrics import compare, summarize
-from .report import html_report
+from .report import comparison_text, html_report
 
 
 def main():
@@ -19,7 +19,8 @@ def main():
         print(data["origin"].upper(), " /  median paired measurements")
         for row in summary:
             print("{workers} worker(s)  {speedup:.2f}x  {efficiency:.1f}% efficient  "
-                  "{sync_share:.1f}% sync  {gap:+.2f} pp".format(**row))
+                  "{sync_share:.1f}% sync  {gap:+.2f} pp".format(**row),
+                  "|", comparison_text(row))
         if args.html:
             if args.html.suffix.lower() != ".html":
                 raise ValueError("Use .html for the report")

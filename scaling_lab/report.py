@@ -1,6 +1,13 @@
 """Render only validated numbers and fixed labels. No remote scripts or fonts."""
 
 
+def comparison_text(row):
+    """Use the same comparison labels in the terminal and offline report."""
+    if row["workers"] == 1:
+        return "Single-worker reference"
+    return "{faster} faster / {tied} tied / {slower} slower".format(**row)
+
+
 def html_report(data, trials, summary):
     source = ("Synthetic example. These numbers are illustrative."
               if data["origin"] == "synthetic" else
@@ -13,7 +20,8 @@ def html_report(data, trials, summary):
           <strong>{row['workers']} worker{'s' if row['workers']>1 else ''}</strong>
           <div class="track"><div class="bar" style="width:{width:.2f}%"></div></div>
           <b>{row['speedup']:.2f}×</b>
-          <small>{row['low']:.2f}–{row['high']:.2f}×</small></div>""")
+          <small>{row['low']:.2f}–{row['high']:.2f}×</small>
+          <span class="outcomes">{comparison_text(row)}</span></div>""")
     body = []
     for trial in trials:
         body.append(("<tr><td>{seed}</td><td>{workers}</td><td>{train_s:.2f}</td>"
@@ -30,6 +38,7 @@ h1{font-size:clamp(26px,5vw,44px);letter-spacing:-.04em;line-height:1.16;margin:
 h2{font-size:20px;margin:34px 0 4px}p,small{color:#486173}p{margin:6px 0 18px}
 .label{font-size:14px;color:#8b430b;background:#fff1d8;display:inline-block;padding:6px 12px}
 .result{display:grid;grid-template-columns:100px minmax(50px,1fr) 64px 105px;gap:12px;align-items:center;margin:10px 0}
+.outcomes{grid-column:2/-1;margin-top:-9px;font-size:14px;color:#34576b}
 .track,.bar{background:#e8f2f4;border-radius:3px;height:19px}.bar{background:#0b8078}
 b,small,table{font-variant-numeric:tabular-nums}.scroll{overflow:auto}
 table{border-collapse:collapse;text-align:right;width:100%;font-size:14px}
@@ -40,7 +49,8 @@ th{background:#173850;color:white}tbody tr:nth-child(even){background:#f3f8f8}
 <div class="label">{source}</div><h1>Does more parallelism save time?</h1>
 <p>CIFAR-10 · CPU training · {data['epochs']} epochs · {data['updates']:,} updates per run</p>
 <h2>Median speedup by worker count</h2>
-<p>Each seed is paired with its own single-worker run. The last column shows the observed range.</p>
+<p>Each seed is paired with its own single-worker run. The range shows the lowest and highest speedups.
+Counts use unrounded speedups, so a displayed 1.00× can still be faster or slower.</p>
 {''.join(rows)}
 <h2>Paired runs</h2><div class="scroll">
 <table aria-label="Performance by run"><thead><tr>
